@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>NEON VANGUARD — Top-Down Arena Shooter</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Subtle CRT / Vignette Atmosphere -->
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <!-- Active Gameplay HUD -->
+  <div id="hud" class="hud hidden">
+    <!-- Top Left: Vitals & Dash/EMP -->
+    <div class="hud-panel hud-top-left">
+      <div class="stat-row">
+        <span class="label">INTEGRITY</span>
+        <span id="hpText" class="value cyan">100 / 100</span>
+      </div>
+      <div class="bar-track hp-track">
+        <div id="hpFill" class="bar-fill hp-fill" style="width: 100%"></div>
+        <div id="hpGhost" class="bar-ghost" style="width: 100%"></div>
+      </div>
+
+      <div class="mini-meters">
+        <div class="mini-meter">
+          <div class="stat-row tight">
+            <span class="label">DASH</span>
+            <span class="key-pill">SPACE</span>
+          </div>
+          <div class="bar-track thin">
+            <div id="dashFill" class="bar-fill dash-fill" style="width: 100%"></div>
+          </div>
+        </div>
+        <div class="mini-meter">
+          <div class="stat-row tight">
+            <span class="label">EMP</span>
+            <span class="key-pill">RMB / E</span>
+          </div>
+          <div class="bar-track thin">
+            <div id="empFill" class="bar-fill emp-fill" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Center: Wave & Boss Bar -->
+    <div class="hud-top-center">
+      <div class="wave-badge">
+        <span class="wave-label">WAVE</span>
+        <span id="waveText" class="wave-num">01</span>
+        <span class="divider"></span>
+        <span class="wave-sub"><span id="enemiesLeftText">0</span> HOSTILES</span>
+      </div>
+      <div id="bossBarWrap" class="boss-bar-wrap hidden">
+        <div class="boss-header">
+          <span id="bossName">AEGIS CORE</span>
+          <span id="bossHpPct">100%</span>
+        </div>
+        <div class="bar-track boss-track">
+          <div id="bossHpFill" class="bar-fill boss-fill" style="width: 100%"></div>
+        </div>
+      </div>
+      <div id="overdriveBadge" class="overdrive-badge hidden">
+        OVERDRIVE ACTIVE
+        <div class="bar-track thin overdrive-track">
+          <div id="overdriveFill" class="bar-fill overdrive-fill" style="width: 100%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Right: Score, Combo & Utility -->
+    <div class="hud-panel hud-top-right">
+      <div class="score-block">
+        <span class="label">SCORE</span>
+        <span id="scoreText" class="score-num">000000</span>
+      </div>
+      <div class="combo-row">
+        <div class="combo-info">
+          <span id="comboText" class="combo-num">x1</span>
+          <span class="label">COMBO</span>
+        </div>
+        <div class="bar-track thin combo-track">
+          <div id="comboFill" class="bar-fill combo-fill" style="width: 0%"></div>
+        </div>
+      </div>
+      <div class="hud-actions">
+        <button id="muteBtn" class="icon-btn" title="Toggle Audio (M)">SFX ON</button>
+        <button id="pauseBtn" class="icon-btn" title="Pause (Esc / P)">PAUSE</button>
+      </div>
+    </div>
+
+    <!-- Bottom Center: Weapon Strip & Ammo -->
+    <div class="hud-bottom-center">
+      <div id="weaponStrip" class="weapon-strip"></div>
+      <div class="ammo-panel">
+        <div class="ammo-count">
+          <span id="ammoCurrent" class="ammo-cur">28</span>
+          <span class="ammo-sep">/</span>
+          <span id="ammoMax" class="ammo-max">28</span>
+        </div>
+        <div id="reloadStatus" class="reload-status">READY</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transient Banner Notifications (Wave Start / Weapon Unlock / Boss) -->
+  <div id="banner" class="banner hidden">
+    <div id="bannerSub" class="banner-sub">INCOMING</div>
+    <div id="bannerTitle" class="banner-title">WAVE 01</div>
+  </div>
+
+  <!-- Title / Start Overlay -->
+  <div id="startScreen" class="overlay">
+    <div class="title-card">
+      <div class="eyebrow">SECTOR 09 // ARCADE COMBAT SIMULATION</div>
+      <h1 class="game-title">
+        <span class="title-neon">NEON</span>
+        <span class="title-solid">VANGUARD</span>
+      </h1>
+      <p class="tagline">Fast-paced top-down arena combat. Chain kills, unlock weapons, survive escalating waves and dreadnought bosses.</p>
+
+      <div class="best-strip">
+        <div class="best-item">
+          <span class="label">BEST SCORE</span>
+          <span id="bestScoreText" class="value cyan">000000</span>
+        </div>
+        <div class="best-item">
+          <span class="label">BEST WAVE</span>
+          <span id="bestWaveText" class="value magenta">01</span>
+        </div>
+      </div>
+
+      <button id="playBtn" class="btn-primary">
+        <span>DEPLOY</span>
+        <span class="btn-glow"></span>
+      </button>
+
+      <div class="controls-grid">
+        <div class="ctrl"><span class="key-pill">WASD</span> Move</div>
+        <div class="ctrl"><span class="key-pill">MOUSE</span> Aim &amp; Fire</div>
+        <div class="ctrl"><span class="key-pill">1-4 / SCROLL</span> Weapons</div>
+        <div class="ctrl"><span class="key-pill">R</span> Reload</div>
+        <div class="ctrl"><span class="key-pill">SPACE / SHIFT</span> Phase Dash</div>
+        <div class="ctrl"><span class="key-pill">RMB / E</span> EMP Pulse</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wave Upgrade Picker -->
+  <div id="upgradeScreen" class="overlay hidden">
+    <div class="upgrade-container">
+      <div class="eyebrow">WAVE CLEARED // TACTICAL MODULE ONLINE</div>
+      <h2 class="overlay-heading">CHOOSE AN UPGRADE</h2>
+      <div id="upgradeCards" class="upgrade-cards"></div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pauseScreen" class="overlay hidden">
+    <div class="modal-card">
+      <div class="eyebrow">SIMULATION SUSPENDED</div>
+      <h2 class="overlay-heading">PAUSED</h2>
+      <div class="modal-buttons">
+        <button id="resumeBtn" class="btn-primary"><span>RESUME</span></button>
+        <button id="restartPauseBtn" class="btn-secondary">RESTART</button>
+        <button id="quitBtn" class="btn-ghost">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameOverScreen" class="overlay hidden">
+    <div class="modal-card gameover-card">
+      <div class="eyebrow magenta">HULL INTEGRITY COMPROMISED</div>
+      <h2 class="overlay-heading glitch-text">MISSION FAILED</h2>
+      <div id="newRecordBadge" class="record-badge hidden">NEW HIGH SCORE</div>
+
+      <div class="summary-grid">
+        <div class="summary-item">
+          <span class="label">SCORE</span>
+          <span id="finalScore" class="summary-val cyan">0</span>
+        </div>
+        <div class="summary-item">
+          <span class="label">WAVE</span>
+          <span id="finalWave" class="summary-val magenta">1</span>
+        </div>
+        <div class="summary-item">
+          <span class="label">KILLS</span>
+          <span id="finalKills" class="summary-val amber">0</span>
+        </div>
+        <div class="summary-item">
+          <span class="label">MAX COMBO</span>
+          <span id="finalCombo" class="summary-val lime">x1</span>
+        </div>
+      </div>
+
+      <div class="modal-buttons">
+        <button id="retryBtn" class="btn-primary"><span>REDEPLOY</span></button>
+        <button id="menuBtn" class="btn-ghost">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
