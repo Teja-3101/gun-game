@@ -26,16 +26,22 @@
 html, body {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-ui);
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #gameCanvas {
   display: block;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
+  touch-action: none;
 }
 
 body.playing #gameCanvas {
@@ -838,22 +844,459 @@ body.playing #gameCanvas {
   font-weight: 800;
 }
 
+.mobile-only {
+  display: none;
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+  .desktop-only {
+    display: none;
+  }
+  .mobile-only {
+    display: flex;
+  }
+}
+
+/* ================= MOBILE TOUCH CONTROLS ================= */
+.touch-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.joy-zone {
+  position: absolute;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.joy-left {
+  left: calc(22px + env(safe-area-inset-left, 0px));
+  padding: 14px;
+  margin: -14px;
+}
+
+.touch-right-cluster {
+  position: absolute;
+  right: calc(22px + env(safe-area-inset-right, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.joy-right {
+  position: relative;
+  bottom: auto;
+  padding: 14px;
+  margin: -14px;
+}
+
+.joy-base {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 240, 255, 0.1) 0%, rgba(6, 14, 30, 0.52) 70%);
+  border: 2px solid rgba(0, 240, 255, 0.36);
+  box-shadow: 0 0 24px rgba(0, 240, 255, 0.16), inset 0 0 22px rgba(0, 240, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.joy-base.active {
+  border-color: rgba(0, 240, 255, 0.85);
+  box-shadow: 0 0 32px rgba(0, 240, 255, 0.38), inset 0 0 24px rgba(0, 240, 255, 0.22);
+}
+
+.joy-fire-base {
+  background: radial-gradient(circle, rgba(255, 46, 136, 0.14) 0%, rgba(20, 8, 22, 0.55) 70%);
+  border-color: rgba(255, 46, 136, 0.44);
+  box-shadow: 0 0 26px rgba(255, 46, 136, 0.18), inset 0 0 22px rgba(255, 46, 136, 0.14);
+}
+
+.joy-fire-base.active {
+  border-color: rgba(255, 46, 136, 0.95);
+  box-shadow: 0 0 36px rgba(255, 46, 136, 0.5), inset 0 0 26px rgba(255, 46, 136, 0.26);
+}
+
+.joy-ring {
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  pointer-events: none;
+}
+
+.joy-knob {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, rgba(160, 250, 255, 0.92), rgba(0, 195, 225, 0.72));
+  border: 2px solid #b8fbff;
+  box-shadow: 0 0 20px rgba(0, 240, 255, 0.65);
+  pointer-events: none;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.joy-fire-knob {
+  width: 64px;
+  height: 64px;
+  background: radial-gradient(circle at 35% 35%, rgba(255, 160, 200, 0.95), rgba(255, 46, 136, 0.8));
+  border-color: #ffd1e6;
+  box-shadow: 0 0 22px rgba(255, 46, 136, 0.75);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+}
+
+.joy-label {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: rgba(0, 240, 255, 0.72);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+}
+
+.fire-label {
+  color: rgba(255, 110, 174, 0.8);
+}
+
+.action-arc {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-end;
+  padding-bottom: 18px;
+  pointer-events: none;
+}
+
+.touch-action-btn {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(8, 14, 30, 0.74);
+  backdrop-filter: blur(6px);
+  color: #fff;
+  font-family: var(--font-display);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  transition: transform 0.08s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+}
+
+.touch-action-btn:active,
+.touch-action-btn.pressed {
+  transform: scale(0.9);
+}
+
+.touch-action-btn .act-title {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.touch-action-btn .act-sub {
+  font-size: 9px;
+  opacity: 0.85;
+}
+
+.act-dash {
+  border-color: rgba(0, 240, 255, 0.75);
+  color: var(--cyan);
+  box-shadow: 0 0 16px rgba(0, 240, 255, 0.28);
+}
+
+.act-dash.cooldown {
+  opacity: 0.42;
+  box-shadow: none;
+}
+
+.act-emp {
+  width: 66px;
+  height: 66px;
+  border-color: rgba(176, 75, 255, 0.6);
+  color: #e2b8ff;
+  opacity: 0.62;
+}
+
+.act-emp.ready {
+  opacity: 1;
+  border-color: var(--amber);
+  color: #fff;
+  background: radial-gradient(circle, rgba(255, 46, 136, 0.65), rgba(176, 75, 255, 0.45));
+  box-shadow: 0 0 24px rgba(255, 190, 11, 0.7);
+  animation: pulseGlow 0.9s ease-in-out infinite alternate;
+}
+
+.act-reload {
+  width: 50px;
+  height: 50px;
+  border-color: rgba(255, 190, 11, 0.55);
+  color: var(--amber);
+  box-shadow: 0 0 12px rgba(255, 190, 11, 0.2);
+}
+
+.act-reload.highlight {
+  background: rgba(255, 190, 11, 0.26);
+  border-color: var(--amber);
+  box-shadow: 0 0 18px rgba(255, 190, 11, 0.55);
+}
+
+/* Shift weapon strip neatly above touch joysticks in portrait / narrow screens */
+body.touch-mode .hud-bottom-center {
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+}
+
+body.touch-mode #gameCanvas {
+  cursor: default;
+}
+
+@media (max-width: 900px) {
+  .hud {
+    padding: calc(10px + env(safe-area-inset-top, 0px))
+      calc(12px + env(safe-area-inset-right, 0px))
+      calc(10px + env(safe-area-inset-bottom, 0px))
+      calc(12px + env(safe-area-inset-left, 0px));
+  }
+  .hud-top-left {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    width: 176px;
+    padding: 8px 10px;
+  }
+  .hud-top-right {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    width: 184px;
+    padding: 8px 10px;
+  }
+  .score-num {
+    font-size: 18px;
+  }
+  .hud-top-center {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+  }
+  .wave-badge {
+    padding: 5px 12px;
+    gap: 7px;
+  }
+  .wave-num {
+    font-size: 15px;
+  }
+  .wave-sub {
+    font-size: 10px;
+  }
+  .boss-bar-wrap {
+    width: 240px;
+  }
+  .joy-base {
+    width: 114px;
+    height: 114px;
+  }
+  .joy-knob {
+    width: 50px;
+    height: 50px;
+  }
+  .joy-fire-knob {
+    width: 56px;
+    height: 56px;
+    font-size: 10px;
+  }
+  .touch-action-btn {
+    width: 52px;
+    height: 52px;
+  }
+  .act-emp {
+    width: 58px;
+    height: 58px;
+  }
+  .act-reload {
+    width: 44px;
+    height: 44px;
+  }
+  body.touch-mode .hud-bottom-center {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    gap: 6px;
+  }
+  .weapon-strip {
+    gap: 4px;
+    padding: 4px;
+  }
+  .weapon-slot {
+    min-width: 66px;
+    padding: 4px 6px;
+  }
+  .w-name {
+    font-size: 9px;
+  }
+  .ammo-panel {
+    min-width: 72px;
+    padding: 6px 10px;
+  }
+  .ammo-cur {
+    font-size: 18px;
+  }
+}
+
 @media (max-width: 760px) {
   .controls-grid {
     grid-template-columns: repeat(2, 1fr);
+    font-size: 12px;
+  }
+  .title-card, .modal-card {
+    padding: 24px 20px;
   }
   .upgrade-cards {
     grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .upgrade-card {
+    padding: 16px 16px;
   }
   .hud-top-left, .hud-top-right {
-    width: 170px;
-    padding: 8px 10px;
+    width: 146px;
+    padding: 7px 9px;
   }
-  .weapon-slot {
-    min-width: 72px;
-    padding: 5px 6px;
+  .mini-meters {
+    gap: 6px;
+    margin-top: 7px;
+  }
+  .hud-actions {
+    gap: 4px;
+    margin-top: 7px;
+    flex-wrap: wrap;
+  }
+  .icon-btn {
+    font-size: 9px;
+    padding: 3px 6px;
   }
   .w-tag {
     display: none;
+  }
+}
+
+/* In portrait phone layout, lift wave badge below top corners and weapon strip above joysticks */
+@media (max-width: 760px) and (orientation: portrait) {
+  .hud-top-center {
+    top: calc(116px + env(safe-area-inset-top, 0px));
+  }
+  body.touch-mode .hud-bottom-center {
+    bottom: calc(184px + env(safe-area-inset-bottom, 0px));
+    flex-wrap: nowrap;
+    max-width: calc(100vw - 20px);
+  }
+  .joy-base {
+    width: 118px;
+    height: 118px;
+  }
+  .action-arc {
+    padding-bottom: 10px;
+    gap: 8px;
+  }
+  .touch-right-cluster {
+    gap: 8px;
+  }
+}
+
+/* Short landscape phones: compact top HUD & keep weapon strip centered between joysticks */
+@media (max-height: 520px) and (orientation: landscape) {
+  .hud-top-left {
+    width: 168px;
+    padding: 6px 9px;
+  }
+  .hud-top-right {
+    width: 176px;
+    padding: 6px 9px;
+  }
+  .mini-meters {
+    margin-top: 5px;
+  }
+  .hud-actions {
+    margin-top: 5px;
+  }
+  .joy-base {
+    width: 106px;
+    height: 106px;
+  }
+  .joy-knob {
+    width: 46px;
+    height: 46px;
+  }
+  .joy-fire-knob {
+    width: 52px;
+    height: 52px;
+  }
+  .joy-label {
+    display: none;
+  }
+  .action-arc {
+    flex-direction: row;
+    align-items: flex-end;
+    padding-bottom: 8px;
+    gap: 8px;
+  }
+  .touch-action-btn {
+    width: 46px;
+    height: 46px;
+  }
+  .act-emp {
+    width: 52px;
+    height: 52px;
+  }
+  .act-reload {
+    width: 42px;
+    height: 42px;
+  }
+  .weapon-slot {
+    min-width: 60px;
+    padding: 4px 6px;
+  }
+  .w-tag {
+    display: none;
+  }
+  .ammo-panel {
+    min-width: 64px;
+    padding: 4px 8px;
+  }
+  .title-card {
+    padding: 18px 22px;
+  }
+  .tagline {
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+  .best-strip {
+    margin-bottom: 14px;
+    padding: 6px 18px;
+  }
+  .controls-grid {
+    margin-top: 14px;
+    padding-top: 10px;
   }
 }

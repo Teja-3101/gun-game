@@ -50,7 +50,19 @@
     retryBtn: document.getElementById("retryBtn"),
     menuBtn: document.getElementById("menuBtn"),
     muteBtn: document.getElementById("muteBtn"),
-    pauseBtn: document.getElementById("pauseBtn")
+    pauseBtn: document.getElementById("pauseBtn"),
+    touchToggleBtn: document.getElementById("touchToggleBtn"),
+    touchControls: document.getElementById("touchControls"),
+    moveJoyZone: document.getElementById("moveJoyZone"),
+    moveJoyBase: document.getElementById("moveJoyBase"),
+    moveJoyKnob: document.getElementById("moveJoyKnob"),
+    aimJoyZone: document.getElementById("aimJoyZone"),
+    aimJoyBase: document.getElementById("aimJoyBase"),
+    aimJoyKnob: document.getElementById("aimJoyKnob"),
+    touchDashBtn: document.getElementById("touchDashBtn"),
+    touchEmpBtn: document.getElementById("touchEmpBtn"),
+    touchEmpPct: document.getElementById("touchEmpPct"),
+    touchReloadBtn: document.getElementById("touchReloadBtn")
   };
 
   // World constants
@@ -242,6 +254,17 @@
   let viewW = window.innerWidth;
   let viewH = window.innerHeight;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let worldScale = 1;
+
+  // Detect touch devices automatically; users can also toggle manually via PAD button
+  let touchMode = Boolean(
+    (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
+    navigator.maxTouchPoints > 0
+  );
+
+  // Dual virtual joystick state (tracked via pointerId for reliable multi-touch)
+  const moveJoy = { pointerId: null, active: false, dx: 0, dy: 0 };
+  const aimJoy = { pointerId: null, active: false, dx: 0, dy: 0, mag: 0, angle: -Math.PI / 2, firing: false };
 
   let mode = "menu"; // "menu" | "playing" | "upgrade" | "paused" | "gameover"
   let time = 0;
@@ -333,6 +356,48 @@
     return String(n).padStart(2, "0");
   }
 
+  function updateTouchUI() {
+    document.body.classList.toggle("touch-mode", touchMode);
+    if (el.touchControls) {
+      el.touchControls.classList.toggle("hidden", !touchMode);
+    }
+    if (el.touchToggleBtn) {
+      el.touchToggleBtn.textContent = touchMode ? "PAD ON" : "PAD OFF";
+    }
+  }
+
+  function resetJoysticks() {
+    moveJoy.pointerId = null;
+    moveJoy.active = false;
+    moveJoy.dx = 0;
+    moveJoy.dy = 0;
+    if (el.moveJoyKnob) el.moveJoyKnob.style.transform = "translate3d(0px, 0px, 0px)";
+    if (el.moveJoyBase) el.moveJoyBase.classList.remove("active");
+
+    aimJoy.pointerId = null;
+    aimJoy.active = false;
+    aimJoy.dx = 0;
+    aimJoy.dy = 0;
+    aimJoy.mag = 0;
+    aimJoy.firing = false;
+    if (el.aimJoyKnob) el.aimJoyKnob.style.transform = "translate3d(0px, 0px, 0px)";
+    if (el.aimJoyBase) el.aimJoyBase.classList.remove("active");
+  }
+
+  function findNearestEnemy(maxRange = 900) {
+    if (!player || enemies.length === 0) return null;
+    let best = null;
+    let bestD = maxRange;
+    for (const e of enemies) {
+      const d = dist(player.x, player.y, e.x, e.y);
+      if (d < bestD) {
+        bestD = d;
+        best = e;
+      }
+    }
+    return best;
+  }
+
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     viewW = window.innerWidth;
@@ -340,12 +405,17 @@
     canvas.width = Math.floor(viewW * dpr);
     canvas.height = Math.floor(viewH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Zoom out gently on phone/tablet screens for clear arena visibility
+    const scaleX = viewW / 920;
+    const scaleY = viewH / 580;
+    worldScale = viewW < 920 || viewH < 580 ? clamp(Math.min(scaleX, scaleY), 0.56, 1) : 1;
   }
 
   function screenToWorld(sx, sy) {
     return {
-      x: sx - viewW / 2 + camera.x,
-      y: sy - viewH / 2 + camera.y
+      x: (sx - viewW / 2) / worldScale + camera.x,
+      y: (sy - viewH / 2) / worldScale + camera.y
     };
   }
 
@@ -449,8 +519,9 @@
         <div class="w-name">${w.base.name}</div>
         <div class="w-tag">${w.unlocked ? w.ammo + "/" + w.maxAmmo : "LOCKED"}</div>
       `;
-      slot.addEventListener("mousedown", (ev) => {
+      slot.addEventListener("pointerdown", (ev) => {
         ev.stopPropagation();
+        ev.preventDefault();
         if (mode === "playing" && w.unlocked) switchWeapon(idx);
       });
       el.weaponStrip.appendChild(slot);
@@ -473,6 +544,21 @@
     const empPct = clamp(player.empCharge, 0, 100);
     el.empFill.style.width = `${empPct}%`;
     el.empFill.classList.toggle("ready", empPct >= 100);
+
+    // Sync touch button states
+    if (el.touchDashBtn) {
+      el.touchDashBtn.classList.toggle("cooldown", player.dashCooldownTimer > 0);
+    }
+    if (el.touchEmpBtn) {
+      el.touchEmpBtn.classList.toggle("ready", empPct >= 100);
+    }
+    if (el.touchEmpPct) {
+      el.touchEmpPct.textContent = empPct >= 100 ? "READY" : `${Math.floor(empPct)}%`;
+    }
+    if (el.touchReloadBtn) {
+      const cw = player.weapons[player.weaponIdx];
+      el.touchReloadBtn.classList.toggle("highlight", cw.ammo <= Math.ceil(cw.maxAmmo * 0.25) || player.reloadTimer > 0);
+    }
 
     el.waveText.textContent = pad2(wave);
     el.enemiesLeftText.textContent = String(enemies.length + waveQueue.length);
@@ -851,6 +937,10 @@
     if (keys.has("KeyS") || keys.has("ArrowDown")) dy += 1;
     if (keys.has("KeyA") || keys.has("ArrowLeft")) dx -= 1;
     if (keys.has("KeyD") || keys.has("ArrowRight")) dx += 1;
+    if (dx === 0 && dy === 0 && moveJoy.active && Math.hypot(moveJoy.dx, moveJoy.dy) > 0.12) {
+      dx = moveJoy.dx;
+      dy = moveJoy.dy;
+    }
     if (dx === 0 && dy === 0) {
       dx = Math.cos(player.angle);
       dy = Math.sin(player.angle);
@@ -1158,6 +1248,10 @@
   function setMode(next) {
     mode = next;
     document.body.classList.toggle("playing", next === "playing");
+    if (next !== "playing") {
+      resetJoysticks();
+      mouse.down = false;
+    }
   }
 
   // Upgrade menu
@@ -1380,11 +1474,19 @@
       if (keys.has("KeyS") || keys.has("ArrowDown")) iy += 1;
       if (keys.has("KeyA") || keys.has("ArrowLeft")) ix -= 1;
       if (keys.has("KeyD") || keys.has("ArrowRight")) ix += 1;
+      let moveScale = 1;
       if (ix !== 0 || iy !== 0) {
         const len = Math.hypot(ix, iy);
         ix /= len; iy /= len;
+      } else if (moveJoy.active) {
+        const jMag = Math.hypot(moveJoy.dx, moveJoy.dy);
+        if (jMag > 0.12) {
+          ix = moveJoy.dx / jMag;
+          iy = moveJoy.dy / jMag;
+          moveScale = clamp((jMag - 0.12) / 0.88, 0.28, 1);
+        }
       }
-      const maxSpeed = 325 * player.mods.moveSpeed * (player.overdriveTimer > 0 ? 1.18 : 1);
+      const maxSpeed = 325 * moveScale * player.mods.moveSpeed * (player.overdriveTimer > 0 ? 1.18 : 1);
       const accel = 16;
       player.vx = lerp(player.vx, ix * maxSpeed, 1 - Math.exp(-accel * dt));
       player.vy = lerp(player.vy, iy * maxSpeed, 1 - Math.exp(-accel * dt));
@@ -1398,26 +1500,47 @@
     player.y = clamp(player.y, player.radius + 10, WORLD_H - player.radius - 10);
     for (const p of PILLARS) resolveCircleRect(player, p);
 
-    // Camera follows player with subtle aim look-ahead
-    const lookX = clamp((mouse.wx - player.x) * 0.14, -95, 95);
-    const lookY = clamp((mouse.wy - player.y) * 0.14, -65, 65);
+    // Camera follows player with subtle aim look-ahead (scaled cleanly for mobile viewports)
+    const lookX = touchMode ? Math.cos(player.angle) * 42 : clamp((mouse.wx - player.x) * 0.14, -95, 95);
+    const lookY = touchMode ? Math.sin(player.angle) * 32 : clamp((mouse.wy - player.y) * 0.14, -65, 65);
     const targetCamX = player.x + lookX;
     const targetCamY = player.y + lookY;
-    const marginX = viewW >= WORLD_W ? WORLD_W / 2 : viewW / 2 - 48;
-    const marginY = viewH >= WORLD_H ? WORLD_H / 2 : viewH / 2 - 48;
-    const clampedX = viewW >= WORLD_W ? WORLD_W / 2 : clamp(targetCamX, marginX, WORLD_W - marginX);
-    const clampedY = viewH >= WORLD_H ? WORLD_H / 2 : clamp(targetCamY, marginY, WORLD_H - marginY);
+    const halfWorldViewW = (viewW / 2) / worldScale;
+    const halfWorldViewH = (viewH / 2) / worldScale;
+    const clampedX = halfWorldViewW * 2 >= WORLD_W
+      ? WORLD_W / 2
+      : clamp(targetCamX, halfWorldViewW - 48, WORLD_W - (halfWorldViewW - 48));
+    const clampedY = halfWorldViewH * 2 >= WORLD_H
+      ? WORLD_H / 2
+      : clamp(targetCamY, halfWorldViewH - 48, WORLD_H - (halfWorldViewH - 48));
     camera.x = lerp(camera.x, clampedX, 1 - Math.exp(-8 * dt));
     camera.y = lerp(camera.y, clampedY, 1 - Math.exp(-8 * dt));
 
-    // Update mouse world position & aim
+    // Update aim (twin-stick + smart auto-aim fallback in touch mode, mouse aim on desktop)
     const mw = screenToWorld(mouse.sx, mouse.sy);
     mouse.wx = mw.x;
     mouse.wy = mw.y;
-    player.angle = Math.atan2(mouse.wy - player.y, mouse.wx - player.x);
+
+    if (aimJoy.active && aimJoy.mag > 0.22) {
+      player.angle = aimJoy.angle;
+    } else if (touchMode && aimJoy.firing) {
+      const target = findNearestEnemy(950);
+      if (target) {
+        player.angle = Math.atan2(target.y - player.y, target.x - player.x);
+      }
+    } else if (touchMode && moveJoy.active && Math.hypot(moveJoy.dx, moveJoy.dy) > 0.2) {
+      const nearest = findNearestEnemy(680);
+      if (nearest) {
+        player.angle = Math.atan2(nearest.y - player.y, nearest.x - player.x);
+      } else {
+        player.angle = Math.atan2(moveJoy.dy, moveJoy.dx);
+      }
+    } else if (!touchMode) {
+      player.angle = Math.atan2(mouse.wy - player.y, mouse.wx - player.x);
+    }
 
     // Shooting
-    if (mouse.down && player.fireTimer <= 0) {
+    if ((mouse.down || aimJoy.firing) && player.fireTimer <= 0) {
       fireWeapon();
     }
 
@@ -1752,10 +1875,11 @@
     ctx.fillStyle = "#040711";
     ctx.fillRect(0, 0, viewW, viewH);
 
-    ctx.save();
-    ctx.translate(viewW / 2 - camera.x + shakeX, viewH / 2 - camera.y + shakeY);
-
     // Arena floor base
+    ctx.save();
+    ctx.translate(viewW / 2 + shakeX, viewH / 2 + shakeY);
+    ctx.scale(worldScale, worldScale);
+    ctx.translate(-camera.x, -camera.y);
     const floorGrad = ctx.createRadialGradient(WORLD_W / 2, WORLD_H / 2, 120, WORLD_W / 2, WORLD_H / 2, WORLD_W * 0.68);
     floorGrad.addColorStop(0, "#0b1428");
     floorGrad.addColorStop(1, "#050914");
@@ -2074,6 +2198,21 @@
     ctx.fillStyle = wColor;
     ctx.fillRect(10, -2.5, 16, 5);
 
+    // Subtle forward aim sight line in mobile touch mode
+    if (touchMode && mode === "playing") {
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = aimJoy.firing ? wColor : "rgba(0, 240, 255, 0.35)";
+      ctx.globalAlpha = aimJoy.firing ? 0.55 : 0.32;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.moveTo(28, 0);
+      ctx.lineTo(185, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Muzzle flash
     if (player.muzzleFlash > 0) {
       ctx.fillStyle = "#ffffff";
@@ -2104,7 +2243,7 @@
   }
 
   function drawReticle() {
-    if (mode !== "playing") return;
+    if (mode !== "playing" || touchMode) return;
     const x = mouse.sx;
     const y = mouse.sy;
     const spread = 8 + mouse.reticleSpread;
@@ -2154,7 +2293,9 @@
     drawBackgroundGrid();
 
     ctx.save();
-    ctx.translate(viewW / 2 - camera.x + shakeX, viewH / 2 - camera.y + shakeY);
+    ctx.translate(viewW / 2 + shakeX, viewH / 2 + shakeY);
+    ctx.scale(worldScale, worldScale);
+    ctx.translate(-camera.x, -camera.y);
 
     if (mode === "menu") {
       // Live attract mode drones
@@ -2429,7 +2570,7 @@
   });
 
   window.addEventListener("mousedown", (e) => {
-    if (mode !== "playing") return;
+    if (mode !== "playing" || touchMode || e.target !== canvas) return;
     SoundEngine.init();
     if (e.button === 0) mouse.down = true;
     else if (e.button === 2) triggerEMP();
@@ -2458,7 +2599,116 @@
   window.addEventListener("blur", () => {
     mouse.down = false;
     keys.clear();
+    resetJoysticks();
   });
+
+  // Auto-enable touch controls the first time a real touch occurs
+  window.addEventListener("touchstart", () => {
+    if (!touchMode) {
+      touchMode = true;
+      updateTouchUI();
+    }
+  }, { passive: true, once: true });
+
+  // Multi-touch virtual joystick helper (uses Pointer Events for both mobile touch and desktop preview)
+  function bindJoystick(zoneEl, baseEl, knobEl, state, isAim) {
+    if (!zoneEl || !baseEl || !knobEl) return;
+
+    function updateKnob(clientX, clientY) {
+      const rect = baseEl.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.38;
+      let ox = clientX - cx;
+      let oy = clientY - cy;
+      const d = Math.hypot(ox, oy);
+      if (d > maxR && d > 0) {
+        ox = (ox / d) * maxR;
+        oy = (oy / d) * maxR;
+      }
+      knobEl.style.transform = `translate3d(${ox.toFixed(1)}px, ${oy.toFixed(1)}px, 0px)`;
+      state.dx = maxR > 0 ? ox / maxR : 0;
+      state.dy = maxR > 0 ? oy / maxR : 0;
+      if (isAim) {
+        state.mag = Math.hypot(state.dx, state.dy);
+        if (state.mag > 0.22) {
+          state.angle = Math.atan2(state.dy, state.dx);
+        }
+      }
+    }
+
+    function release(pointerId) {
+      if (state.pointerId !== pointerId) return;
+      state.pointerId = null;
+      state.active = false;
+      state.dx = 0;
+      state.dy = 0;
+      if (isAim) {
+        state.mag = 0;
+        state.firing = false;
+      }
+      knobEl.style.transform = "translate3d(0px, 0px, 0px)";
+      baseEl.classList.remove("active");
+    }
+
+    zoneEl.addEventListener("pointerdown", (e) => {
+      if (mode !== "playing" || state.pointerId !== null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      SoundEngine.init();
+      state.pointerId = e.pointerId;
+      state.active = true;
+      if (isAim) state.firing = true;
+      baseEl.classList.add("active");
+      try { zoneEl.setPointerCapture(e.pointerId); } catch {}
+      updateKnob(e.clientX, e.clientY);
+    });
+
+    zoneEl.addEventListener("pointermove", (e) => {
+      if (state.pointerId !== e.pointerId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      updateKnob(e.clientX, e.clientY);
+    });
+
+    zoneEl.addEventListener("pointerup", (e) => {
+      if (state.pointerId === e.pointerId) {
+        e.preventDefault();
+        e.stopPropagation();
+        release(e.pointerId);
+      }
+    });
+
+    zoneEl.addEventListener("pointercancel", (e) => {
+      release(e.pointerId);
+    });
+
+    zoneEl.addEventListener("lostpointercapture", (e) => {
+      release(e.pointerId);
+    });
+  }
+
+  function bindTouchAction(btnEl, actionFn) {
+    if (!btnEl) return;
+    btnEl.addEventListener("pointerdown", (e) => {
+      if (mode !== "playing") return;
+      e.preventDefault();
+      e.stopPropagation();
+      SoundEngine.init();
+      btnEl.classList.add("pressed");
+      actionFn();
+    });
+    const clearPress = () => btnEl.classList.remove("pressed");
+    btnEl.addEventListener("pointerup", clearPress);
+    btnEl.addEventListener("pointercancel", clearPress);
+    btnEl.addEventListener("pointerleave", clearPress);
+  }
+
+  bindJoystick(el.moveJoyZone, el.moveJoyBase, el.moveJoyKnob, moveJoy, false);
+  bindJoystick(el.aimJoyZone, el.aimJoyBase, el.aimJoyKnob, aimJoy, true);
+  bindTouchAction(el.touchDashBtn, triggerDash);
+  bindTouchAction(el.touchEmpBtn, triggerEMP);
+  bindTouchAction(el.touchReloadBtn, startReload);
 
   // Buttons
   el.playBtn.addEventListener("click", startNewGame);
@@ -2473,9 +2723,18 @@
     const muted = SoundEngine.toggleMute();
     el.muteBtn.textContent = muted ? "SFX OFF" : "SFX ON";
   });
+  if (el.touchToggleBtn) {
+    el.touchToggleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      touchMode = !touchMode;
+      if (!touchMode) resetJoysticks();
+      updateTouchUI();
+    });
+  }
 
   // Boot
   resize();
+  updateTouchUI();
   initAmbient();
   el.bestScoreText.textContent = padScore(save.bestScore);
   el.bestWaveText.textContent = pad2(save.bestWave);

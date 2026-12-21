@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#050811" />
   <title>NEON VANGUARD — Top-Down Arena Shooter</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -89,6 +92,7 @@
         </div>
       </div>
       <div class="hud-actions">
+        <button id="touchToggleBtn" class="icon-btn" title="Toggle Touch Controls">PAD OFF</button>
         <button id="muteBtn" class="icon-btn" title="Toggle Audio (M)">SFX ON</button>
         <button id="pauseBtn" class="icon-btn" title="Pause (Esc / P)">PAUSE</button>
       </div>
@@ -104,6 +108,44 @@
           <span id="ammoMax" class="ammo-max">28</span>
         </div>
         <div id="reloadStatus" class="reload-status">READY</div>
+      </div>
+    </div>
+
+    <!-- Mobile Touch Controls (auto-shown on touch devices or via PAD toggle) -->
+    <div id="touchControls" class="touch-controls hidden" aria-label="Mobile game controls">
+      <!-- Left: Movement Joystick -->
+      <div id="moveJoyZone" class="joy-zone joy-left">
+        <div id="moveJoyBase" class="joy-base">
+          <div class="joy-ring"></div>
+          <div id="moveJoyKnob" class="joy-knob"></div>
+        </div>
+        <span class="joy-label">MOVE</span>
+      </div>
+
+      <!-- Right: Action Arc + Aim/Fire Joystick -->
+      <div class="touch-right-cluster">
+        <div class="action-arc">
+          <button id="touchReloadBtn" type="button" class="touch-action-btn act-reload" aria-label="Reload">
+            <span class="act-title">RLD</span>
+          </button>
+          <button id="touchDashBtn" type="button" class="touch-action-btn act-dash" aria-label="Phase Dash">
+            <span class="act-title">DASH</span>
+          </button>
+          <button id="touchEmpBtn" type="button" class="touch-action-btn act-emp" aria-label="EMP Pulse">
+            <span class="act-title">EMP</span>
+            <span id="touchEmpPct" class="act-sub">0%</span>
+          </button>
+        </div>
+
+        <div id="aimJoyZone" class="joy-zone joy-right">
+          <div id="aimJoyBase" class="joy-base joy-fire-base">
+            <div class="joy-ring"></div>
+            <div id="aimJoyKnob" class="joy-knob joy-fire-knob">
+              <span>FIRE</span>
+            </div>
+          </div>
+          <span class="joy-label fire-label">AIM / FIRE</span>
+        </div>
       </div>
     </div>
   </div>
@@ -141,12 +183,16 @@
       </button>
 
       <div class="controls-grid">
-        <div class="ctrl"><span class="key-pill">WASD</span> Move</div>
-        <div class="ctrl"><span class="key-pill">MOUSE</span> Aim &amp; Fire</div>
-        <div class="ctrl"><span class="key-pill">1-4 / SCROLL</span> Weapons</div>
-        <div class="ctrl"><span class="key-pill">R</span> Reload</div>
-        <div class="ctrl"><span class="key-pill">SPACE / SHIFT</span> Phase Dash</div>
-        <div class="ctrl"><span class="key-pill">RMB / E</span> EMP Pulse</div>
+        <div class="ctrl desktop-only"><span class="key-pill">WASD</span> Move</div>
+        <div class="ctrl desktop-only"><span class="key-pill">MOUSE</span> Aim &amp; Fire</div>
+        <div class="ctrl desktop-only"><span class="key-pill">1-4 / SCROLL</span> Weapons</div>
+        <div class="ctrl desktop-only"><span class="key-pill">R</span> Reload</div>
+        <div class="ctrl desktop-only"><span class="key-pill">SPACE / SHIFT</span> Phase Dash</div>
+        <div class="ctrl desktop-only"><span class="key-pill">RMB / E</span> EMP Pulse</div>
+        <div class="ctrl mobile-only"><span class="key-pill">LEFT STICK</span> Move</div>
+        <div class="ctrl mobile-only"><span class="key-pill">RIGHT STICK</span> Aim &amp; Fire</div>
+        <div class="ctrl mobile-only"><span class="key-pill">TAP FIRE</span> Auto-Aim</div>
+        <div class="ctrl mobile-only"><span class="key-pill">DASH / EMP</span> Abilities</div>
       </div>
     </div>
   </div>
